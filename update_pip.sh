@@ -13,6 +13,9 @@ if ! command -v pip &> /dev/null; then
     exit 1
 fi
 
+# pip upgrade
+pip install --upgrade pip
+
 # 2. Fetch outdated packages
 echo "🔍 Scanning for outdated packages..."
 OUTDATED_PACKAGES=$(pip list --format=freeze | grep -v '^\-e' | cut -d = -f 1)
