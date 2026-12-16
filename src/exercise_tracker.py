@@ -1,4 +1,4 @@
-from datetime import datetime, date
+from datetime import date
 from pathlib import Path
 import calendar
 import pandas as pd
@@ -72,23 +72,28 @@ def _build_day_status_map(df: pd.DataFrame) -> dict[date, set[str]]:
     return status_map
 
 
-def render_calendar(df: pd.DataFrame | None = None) -> None:
-    if df is None:
-        df = load_data()
+def _shift_month(year: int, month: int, delta_months: int) -> tuple[int, int]:
+    month_index = (year * 12 + (month - 1)) + delta_months
+    new_year = month_index // 12
+    new_month = (month_index % 12) + 1
+    return new_year, new_month
 
-    status_map = _build_day_status_map(df)
-    streak = calculate_streak(df)
 
-    now = datetime.now()
-    year, month = now.year, now.month
-
+def _build_single_month_table(
+    year: int,
+    month: int,
+    status_map: dict[date, set[str]],
+    today: date,
+) -> str:
     sun_cal = calendar.Calendar(firstweekday=calendar.SUNDAY)
     cal = sun_cal.monthdayscalendar(year, month)
-    month_name = calendar.month_name[month]
+    month_label = f"{year}年{month}月"
 
     headers = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"]
     th_html = "".join(
-        f'<th style="padding: 8px; border: 1px solid #ddd;">{h}</th>' for h in headers
+        f'<th style="padding: 5px 4px; border: 1px solid #5c677d; font-size: 11px; '
+        f'background-color: #3b4252; color: #eceff4;">{h}</th>'
+        for h in headers
     )
 
     rows_html = ""
@@ -97,8 +102,8 @@ def render_calendar(df: pd.DataFrame | None = None) -> None:
         for day in week:
             if day == 0:
                 rows_html += (
-                    '<td style="padding: 10px; border: 1px solid #ddd; '
-                    'background-color: #fafafa;"></td>'
+                    '<td style="padding: 6px 4px; border: 1px solid #5c677d; '
+                    'background-color: #2e3440; height: 46px;"></td>'
                 )
             else:
                 target_date = date(year, month, day)
@@ -107,51 +112,48 @@ def render_calendar(df: pd.DataFrame | None = None) -> None:
                 has_night = "Night" in periods
 
                 if has_morning and has_night:
-                    bg_color = "#e6f4ea"
-                    badge_html = (
-                        "<span style='display:inline-block; color:#137333; "
-                        "font-size:11px; font-weight:bold;'>🌅🌙 Both Done</span>"
-                    )
+                    badge_text = "🌅🌙"
+                    cell_bg = "#e6f4ea"
+                    fg_color = "#137333"
                 elif has_morning:
-                    bg_color = "#fff8e1"
-                    badge_html = (
-                        "<span style='display:inline-block; color:#b06000; "
-                        "font-size:11px; font-weight:bold;'>🌅 Morning</span>"
-                    )
+                    badge_text = "🌅"
+                    cell_bg = "#fff8e1"
+                    fg_color = "#8a5300"
                 elif has_night:
-                    bg_color = "#e8f0fe"
-                    badge_html = (
-                        "<span style='display:inline-block; color:#1967d2; "
-                        "font-size:11px; font-weight:bold;'>🌙 Night</span>"
-                    )
+                    badge_text = "🌙"
+                    cell_bg = "#e8f0fe"
+                    fg_color = "#174ea6"
                 else:
-                    bg_color = "#ffffff"
-                    badge_html = ""
+                    badge_text = "&nbsp;"
+                    cell_bg = "#ffffff"
+                    fg_color = "#222222"
 
-                day_num_html = (
-                    f"<b>{day}</b>" if (has_morning or has_night) else f"<span style='color:#888;'>{day}</span>"
-                )
-                text_content = f"{day_num_html}<br>{badge_html}" if badge_html else day_num_html
+                is_today = target_date == today
+                border_style = "2px solid #00a8e8" if is_today else "1px solid #5c677d"
+                day_weight = "bold" if (has_morning or has_night or is_today) else "normal"
 
                 rows_html += (
-                    f'<td style="padding: 8px; border: 1px solid #ddd; '
-                    f'background-color: {bg_color}; height: 62px; vertical-align: top;">'
-                    f"{text_content}</td>"
+                    f'<td style="padding: 5px 4px; border: {border_style}; '
+                    f'background-color: {cell_bg}; color: {fg_color}; '
+                    f'height: 46px; width: 38px; vertical-align: top;">'
+                    f'<div style="font-size:11px; font-weight:{day_weight}; color:{fg_color};">'
+                    f"{day}</div>"
+                    f'<div style="font-size:10px; line-height:1.1; margin-top:2px; color:{fg_color};">'
+                    f"{badge_text}</div>"
+                    f"</td>"
                 )
         rows_html += "</tr>"
 
-    html = f"""
-    <div style="font-family: Arial, sans-serif; max-width: 640px; margin-top: 10px; height: auto;">
-        <h4 style="margin-bottom: 6px; color: #333;">📅 {month_name} {year} - Morning & Night Calendar</h4>
-        <div style="margin-bottom: 8px; font-size: 14px; color: #444;">
-            🔥 Current Streak: <b>{streak}</b> days in a row
+    return f"""
+    <div style="flex: 0 0 auto; width: 280px; background-color: #2e3440; color: #eceff4;
+                border-radius: 6px; padding: 8px; box-sizing: border-box;">
+        <div style="text-align: center; font-weight: bold; font-size: 13px;
+                    margin-bottom: 6px; color: #eceff4; background-color: #2e3440;">
+            {month_label}
         </div>
-        <div style="margin-bottom: 10px; font-size: 12px; color: #666;">
-            Legend: 🌅 Morning only &nbsp;|&nbsp; 🌙 Night only &nbsp;|&nbsp; 🌅🌙 Both completed
-        </div>
-        <table style="width: 100%; border-collapse: collapse; text-align: center; font-size: 14px;">
+        <table style="border-collapse: collapse; text-align: center; width: 100%; table-layout: fixed;">
             <thead>
-                <tr style="background-color: #f2f2f2; color: #555;">
+                <tr>
                     {th_html}
                 </tr>
             </thead>
@@ -162,13 +164,42 @@ def render_calendar(df: pd.DataFrame | None = None) -> None:
     </div>
     """
 
+
+def render_calendar(df: pd.DataFrame | None = None, months_count: int = 3) -> None:
+    if df is None:
+        df = load_data()
+
+    status_map = _build_day_status_map(df)
+    today = date.today()
+    cur_year, cur_month = today.year, today.month
+
+    month_pairs = [
+        _shift_month(cur_year, cur_month, -offset)
+        for offset in range(months_count - 1, -1, -1)
+    ]
+
+    months_html = "".join(
+        _build_single_month_table(y, m, status_map, today) for y, m in month_pairs
+    )
+
+    html = f"""
+    <div style="font-family: Arial, sans-serif; max-width: 100%; margin-top: 10px;
+                height: auto; background-color: #2e3440; color: #eceff4;
+                padding: 10px; border-radius: 8px; box-sizing: border-box;">
+        <div style="display: flex; flex-direction: row; flex-wrap: nowrap; align-items: flex-start;
+                    gap: 14px; overflow-x: auto; padding-bottom: 4px;">
+            {months_html}
+        </div>
+    </div>
+    """
+
     with _calendar_output:
         clear_output(wait=True)
         display(HTML(html))
 
 
-def show_calendar() -> None:
-    render_calendar()
+def show_calendar(months_count: int = 3) -> None:
+    render_calendar(months_count=months_count)
     display(_calendar_output)
 
 
@@ -213,7 +244,6 @@ def _create_routine_box(
 
         df = load_data()
         if not df.empty:
-            # 同じ日・同じ時間帯（Morning または Night）の記録だけを更新
             mask = ~((df["Date"] == date.today()) & (df["TimeOfDay"] == time_of_day))
             df = df[mask]
 
@@ -231,12 +261,11 @@ def _create_routine_box(
 
     return widgets.VBox(
         [
-            widgets.HTML(f"<h4 style='margin: 4px 0;'>{title}</h4>"),
+            widgets.HTML(f"<h4 style='margin: 4px 0; color: #eceff4;'>{title}</h4>"),
             widgets.VBox(checkboxes),
             widgets.HBox([note_input, submit_btn]),
         ],
         layout=widgets.Layout(
-            border="1px solid #e0e0e0",
             padding="10px",
             margin="4px",
             width="310px",
@@ -273,7 +302,7 @@ def show_tracker() -> None:
 
     main_container = widgets.VBox(
         [
-            widgets.HTML(f"<h3>🏋️ Daily Exercise Check-in ({today_str})</h3>"),
+            widgets.HTML(f"<h3 style='color: #eceff4;'>🏋️ Daily Exercise Check-in ({today_str})</h3>"),
             widgets.HBox([morning_box, night_box]),
             status_area,
         ],
