@@ -87,7 +87,7 @@ def _build_single_month_table(
 ) -> str:
     sun_cal = calendar.Calendar(firstweekday=calendar.SUNDAY)
     cal = sun_cal.monthdayscalendar(year, month)
-    month_label = f"{year}年{month}月"
+    month_label = f"{month}, {year}"
 
     headers = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"]
     th_html = "".join(
