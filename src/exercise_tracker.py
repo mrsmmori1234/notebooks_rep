@@ -7,7 +7,7 @@ from IPython.display import display, clear_output, HTML
 
 
 MORNING_EXERCISES = ["Stretching", "Plank Training"]
-NIGHT_EXERCISES = ["Squat Training", "Journaling"]
+NIGHT_EXERCISES = ["Journaling", "Squat Training"]
 
 
 def _get_csv_file() -> Path:
